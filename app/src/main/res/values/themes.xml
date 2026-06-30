@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.WaterReminder" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@color/ic_launcher_background</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>
