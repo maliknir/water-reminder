@@ -26,6 +26,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 repo.escalationLevel = 0
                 repo.deadlineAt = System.currentTimeMillis() + s.responseWindowMinutes * 60_000L
                 Notifications.showDrinkAlert(context, escalationLevel = 0)
+                Notifications.showStatus(context)
                 ReminderScheduler.scheduleWatchdog(context, s.responseWindowMinutes)
             }
 

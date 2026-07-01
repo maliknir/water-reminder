@@ -76,6 +76,7 @@ private fun SettingsScreen() {
     ) { }
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
+        repo.rolloverDrinks()
         notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
@@ -203,6 +204,15 @@ private fun SettingsScreen() {
                     savedTick++
                 },
             ) { Text("Save & apply") }
+
+            FilledTonalButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    ReminderScheduler.fireTestReminder(context)
+                    Toast.makeText(context, "Test alert sent", Toast.LENGTH_SHORT).show()
+                    savedTick++
+                },
+            ) { Text("Test alert now") }
         }
     }
 }

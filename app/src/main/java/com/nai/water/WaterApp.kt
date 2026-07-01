@@ -6,6 +6,6 @@ import com.nai.water.reminder.Notifications
 class WaterApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        Notifications.ensureChannel(this)
+        Notifications.ensureChannels(this)
     }
 }

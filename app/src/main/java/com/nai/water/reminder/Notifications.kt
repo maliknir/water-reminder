@@ -6,16 +6,24 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import com.nai.water.MainActivity
 import com.nai.water.R
 import com.nai.water.capture.CaptureActivity
+import com.nai.water.data.SettingsRepository
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 object Notifications {
 
     const val CHANNEL_REMINDER = "water_reminder"
+    const val CHANNEL_STATUS = "water_status"
     const val NOTIF_ID = 1001
+    const val NOTIF_STATUS_ID = 1002
 
-    fun ensureChannel(context: Context) {
+    fun ensureChannels(context: Context) {
         val mgr = context.getSystemService(NotificationManager::class.java)
+
         if (mgr.getNotificationChannel(CHANNEL_REMINDER) == null) {
             val channel = NotificationChannel(
                 CHANNEL_REMINDER,
@@ -26,9 +34,22 @@ object Notifications {
                 enableVibration(true)
                 enableLights(true)
                 setBypassDnd(false)
+                setShowBadge(true)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
             mgr.createNotificationChannel(channel)
+        }
+
+        if (mgr.getNotificationChannel(CHANNEL_STATUS) == null) {
+            val status = NotificationChannel(
+                CHANNEL_STATUS,
+                "Hydration status",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Quiet ongoing summary of today's drinks and next reminder."
+                setShowBadge(true)
+            }
+            mgr.createNotificationChannel(status)
         }
     }
 
@@ -38,7 +59,7 @@ object Notifications {
      * follow-ups with more urgent copy.
      */
     fun showDrinkAlert(context: Context, escalationLevel: Int) {
-        ensureChannel(context)
+        ensureChannels(context)
 
         val tapIntent = Intent(context, CaptureActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -84,7 +105,61 @@ object Notifications {
             .notify(NOTIF_ID, notification)
     }
 
+    /**
+     * Shows/updates the quiet, ongoing status notification with today's drink
+     * count (also used as the app-icon badge number) and the next reminder time.
+     * Cancels itself if reminders are disabled.
+     */
+    fun showStatus(context: Context) {
+        val repo = SettingsRepository(context)
+        if (!repo.settings.enabled) {
+            cancelStatus(context)
+            return
+        }
+        repo.rolloverDrinks()
+        ensureChannels(context)
+
+        val tapIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        val pending = PendingIntent.getActivity(
+            context,
+            1,
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val drinks = repo.drinksToday
+        val next = repo.nextReminderAt
+        val line = when {
+            repo.awaitingPhoto -> "Waiting for your drink photo…"
+            next > 0 -> "Next drink at ${formatClock(next)}"
+            else -> "Reminders on"
+        }
+
+        val notification = Notification.Builder(context, CHANNEL_STATUS)
+            .setSmallIcon(R.drawable.ic_stat_water)
+            .setContentTitle("💧 $drinks ${if (drinks == 1) "drink" else "drinks"} today")
+            .setContentText(line)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setNumber(drinks) // app-icon badge count
+            .setCategory(Notification.CATEGORY_STATUS)
+            .setContentIntent(pending)
+            .build()
+
+        context.getSystemService(NotificationManager::class.java)
+            .notify(NOTIF_STATUS_ID, notification)
+    }
+
     fun cancel(context: Context) {
         context.getSystemService(NotificationManager::class.java).cancel(NOTIF_ID)
     }
+
+    fun cancelStatus(context: Context) {
+        context.getSystemService(NotificationManager::class.java).cancel(NOTIF_STATUS_ID)
+    }
+
+    private fun formatClock(millis: Long): String =
+        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(millis))
 }

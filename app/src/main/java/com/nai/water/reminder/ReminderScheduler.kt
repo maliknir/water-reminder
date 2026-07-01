@@ -39,6 +39,22 @@ object ReminderScheduler {
         repo.nextReminderAt = next
 
         setExact(context, next, alarmIntent(context, ACTION_REMIND), RC_REMIND)
+        Notifications.showStatus(context)
+    }
+
+    /**
+     * Immediately fires a drink alert for testing, regardless of the schedule or
+     * whether reminders are enabled. Starts the same photo/watchdog cycle a real
+     * reminder would.
+     */
+    fun fireTestReminder(context: Context) {
+        val repo = SettingsRepository(context)
+        val s = repo.settings
+        repo.awaitingPhoto = true
+        repo.escalationLevel = 0
+        repo.deadlineAt = System.currentTimeMillis() + s.responseWindowMinutes * 60_000L
+        Notifications.showDrinkAlert(context, escalationLevel = 0)
+        scheduleWatchdog(context, s.responseWindowMinutes)
     }
 
     /** Arms the watchdog [delayMinutes] from now. */
@@ -57,10 +73,11 @@ object ReminderScheduler {
         repo.awaitingPhoto = false
         repo.escalationLevel = 0
         repo.deadlineAt = 0L
-        repo.drinksToday = repo.drinksToday + 1
+        repo.addDrink()
         cancelWatchdog(context)
         Notifications.cancel(context)
         scheduleNextReminder(context)
+        Notifications.showStatus(context)
     }
 
     /** Cancels every alarm and clears pending state (used when disabling). */
@@ -68,6 +85,7 @@ object ReminderScheduler {
         cancel(context, alarmIntent(context, ACTION_REMIND), RC_REMIND)
         cancelWatchdog(context)
         Notifications.cancel(context)
+        Notifications.cancelStatus(context)
         val repo = SettingsRepository(context)
         repo.awaitingPhoto = false
         repo.escalationLevel = 0

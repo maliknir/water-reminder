@@ -44,6 +44,10 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+    androidResources {
+        // Keep the ML model uncompressed so ML Kit can memory-map it from assets.
+        noCompress += "tflite"
+    }
 }
 
 dependencies {
@@ -69,8 +73,9 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
     implementation("androidx.camera:camera-view:$cameraxVersion")
 
-    // ML Kit on-device image labeling (free, offline, bundled model)
-    implementation("com.google.mlkit:image-labeling:17.0.9")
+    // ML Kit custom-model image labeling — runs the bundled EfficientNet-Lite2
+    // ImageNet classifier (free, offline) for accurate drink detection.
+    implementation("com.google.mlkit:image-labeling-custom:17.0.3")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

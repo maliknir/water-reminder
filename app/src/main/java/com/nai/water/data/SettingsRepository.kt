@@ -1,6 +1,7 @@
 package com.nai.water.data
 
 import android.content.Context
+import java.util.Calendar
 
 /**
  * Persists the user [Settings] plus the small amount of runtime state the
@@ -63,10 +64,30 @@ class SettingsRepository(context: Context) {
         get() = prefs.getInt(K_ESCALATION, 0)
         set(v) = prefs.edit().putInt(K_ESCALATION, v).apply()
 
-    /** Count of drinks logged today (reset lazily by date key). */
+    /** Count of drinks logged today. Use [addDrink]/[rolloverDrinks] to keep it
+     * scoped to the current calendar day. */
     var drinksToday: Int
         get() = prefs.getInt(K_DRINKS, 0)
         set(v) = prefs.edit().putInt(K_DRINKS, v).apply()
+
+    /** Resets the daily count to 0 if the stored day is no longer today. */
+    fun rolloverDrinks() {
+        val today = todayKey()
+        if (prefs.getInt(K_DRINK_DAY, 0) != today) {
+            prefs.edit().putInt(K_DRINK_DAY, today).putInt(K_DRINKS, 0).apply()
+        }
+    }
+
+    /** Logs one drink, rolling the day over first if needed. */
+    fun addDrink() {
+        rolloverDrinks()
+        drinksToday = drinksToday + 1
+    }
+
+    private fun todayKey(): Int {
+        val c = Calendar.getInstance()
+        return c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR)
+    }
 
     companion object {
         private const val PREFS = "water_prefs"
@@ -85,5 +106,6 @@ class SettingsRepository(context: Context) {
         private const val K_NEXT = "next"
         private const val K_ESCALATION = "escalation"
         private const val K_DRINKS = "drinks"
+        private const val K_DRINK_DAY = "drink_day"
     }
 }
