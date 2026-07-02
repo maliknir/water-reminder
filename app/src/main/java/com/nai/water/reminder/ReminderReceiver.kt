@@ -25,7 +25,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 repo.awaitingPhoto = true
                 repo.escalationLevel = 0
                 repo.deadlineAt = System.currentTimeMillis() + s.responseWindowMinutes * 60_000L
-                Notifications.showDrinkAlert(context, escalationLevel = 0)
+                DrinkAlertService.start(context, escalationLevel = 0)
                 Notifications.showStatus(context)
                 ReminderScheduler.scheduleWatchdog(context, s.responseWindowMinutes)
             }
@@ -35,7 +35,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     // Window missed — escalate and keep nagging every reAlertMinutes.
                     val level = repo.escalationLevel + 1
                     repo.escalationLevel = level
-                    Notifications.showDrinkAlert(context, escalationLevel = level)
+                    DrinkAlertService.start(context, escalationLevel = level)
                     ReminderScheduler.scheduleWatchdog(context, s.reAlertMinutes)
                 }
                 // If not awaiting, the photo was already confirmed; nothing to do.

@@ -58,7 +58,7 @@ object Notifications {
      * [escalationLevel] 0 is the first alert; higher values are missed-window
      * follow-ups with more urgent copy.
      */
-    fun showDrinkAlert(context: Context, escalationLevel: Int) {
+    fun buildDrinkAlert(context: Context, escalationLevel: Int): Notification {
         ensureChannels(context)
 
         val tapIntent = Intent(context, CaptureActivity::class.java).apply {
@@ -88,11 +88,15 @@ object Notifications {
             }
         }
 
-        val notification: Notification = Notification.Builder(context, CHANNEL_REMINDER)
+        return Notification.Builder(context, CHANNEL_REMINDER)
             .setSmallIcon(R.drawable.ic_stat_water)
             .setContentTitle(title)
             .setContentText(text)
-            .setAutoCancel(true)
+            // Sticky: can't be swiped away or cleared, and tapping it doesn't
+            // dismiss it. As a foreground-service notification it's truly
+            // un-dismissable until a drink photo is verified.
+            .setOngoing(true)
+            .setAutoCancel(false)
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(pending)
@@ -100,9 +104,13 @@ object Notifications {
             // and surface over the lock screen when the phone is idle/locked.
             .setFullScreenIntent(pending, true)
             .build()
+    }
 
+    /** Fallback: posts the alert via the notifier if a foreground service can't
+     * be started (e.g. background-start restrictions). Still sticky/ongoing. */
+    fun showDrinkAlert(context: Context, escalationLevel: Int) {
         context.getSystemService(NotificationManager::class.java)
-            .notify(NOTIF_ID, notification)
+            .notify(NOTIF_ID, buildDrinkAlert(context, escalationLevel))
     }
 
     /**

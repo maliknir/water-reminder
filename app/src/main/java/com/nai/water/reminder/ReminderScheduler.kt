@@ -53,7 +53,7 @@ object ReminderScheduler {
         repo.awaitingPhoto = true
         repo.escalationLevel = 0
         repo.deadlineAt = System.currentTimeMillis() + s.responseWindowMinutes * 60_000L
-        Notifications.showDrinkAlert(context, escalationLevel = 0)
+        DrinkAlertService.start(context, escalationLevel = 0)
         scheduleWatchdog(context, s.responseWindowMinutes)
     }
 
@@ -75,7 +75,7 @@ object ReminderScheduler {
         repo.deadlineAt = 0L
         repo.addDrink()
         cancelWatchdog(context)
-        Notifications.cancel(context)
+        DrinkAlertService.stop(context)
         scheduleNextReminder(context)
         Notifications.showStatus(context)
     }
@@ -84,7 +84,7 @@ object ReminderScheduler {
     fun cancelAll(context: Context) {
         cancel(context, alarmIntent(context, ACTION_REMIND), RC_REMIND)
         cancelWatchdog(context)
-        Notifications.cancel(context)
+        DrinkAlertService.stop(context)
         Notifications.cancelStatus(context)
         val repo = SettingsRepository(context)
         repo.awaitingPhoto = false
@@ -115,27 +115,40 @@ object ReminderScheduler {
     }
 
     /**
-     * If [millis] falls before today's window start, moves it to the start; if
-     * after the window end, moves it to the next day's start. Assumes the window
-     * does not cross midnight (start before end).
+     * Moves [millis] into the active daily window. Handles both normal daytime
+     * windows (start before end, e.g. 08:00–22:00) and windows that cross
+     * midnight (start after end, e.g. 22:00–06:00).
+     *
+     * Internal so the scheduling math can be unit-tested without Android.
      */
-    private fun clampToWindow(s: Settings, millis: Long): Long {
+    internal fun clampToWindow(s: Settings, millis: Long): Long {
+        val startMinutes = s.startHour * 60 + s.startMinute
+        val endMinutes = s.endHour * 60 + s.endMinute
         val start = atTime(millis, s.startHour, s.startMinute)
         val end = atTime(millis, s.endHour, s.endMinute)
 
         return when {
-            millis < start -> start
-            millis > end -> {
-                // tomorrow's start
-                val cal = Calendar.getInstance().apply {
-                    timeInMillis = start
-                    add(Calendar.DAY_OF_YEAR, 1)
-                }
-                cal.timeInMillis
+            // Degenerate: start == end -> treat as a 24h window (always active).
+            startMinutes == endMinutes -> millis
+
+            // Normal daytime window.
+            startMinutes < endMinutes -> when {
+                millis < start -> start
+                millis > end -> nextDay(start)
+                else -> millis
             }
-            else -> millis
+
+            // Overnight window (crosses midnight): active when the time is at/after
+            // the evening start OR at/before the morning end.
+            else -> if (millis >= start || millis <= end) millis else start
         }
     }
+
+    private fun nextDay(millis: Long): Long =
+        Calendar.getInstance().apply {
+            timeInMillis = millis
+            add(Calendar.DAY_OF_YEAR, 1)
+        }.timeInMillis
 
     private fun atTime(referenceMillis: Long, hour: Int, minute: Int): Long {
         return Calendar.getInstance().apply {
